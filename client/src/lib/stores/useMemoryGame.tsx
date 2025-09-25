@@ -13,16 +13,41 @@ interface GameState {
   moves: number;
   gameStatus: GameStatus;
   isProcessing: boolean;
+  startTime: number | null;
+  endTime: number | null;
+  gameTime: number;
 }
 
 interface MemoryGameState {
   gameState: GameState;
+  bestScores: { [difficulty: number]: { time: number; moves: number } };
   
   // Actions
   setDifficulty: (level: number | null) => void;
   flipCard: (cardId: string) => void;
   resetGame: () => void;
+  getBestScore: (difficulty: number) => { time: number; moves: number } | null;
+  updateTimer: () => void;
 }
+
+// Load best scores from localStorage
+const loadBestScores = (): { [difficulty: number]: { time: number; moves: number } } => {
+  try {
+    const saved = localStorage.getItem('memoryGameBestScores');
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+};
+
+// Save best scores to localStorage
+const saveBestScores = (scores: { [difficulty: number]: { time: number; moves: number } }) => {
+  try {
+    localStorage.setItem('memoryGameBestScores', JSON.stringify(scores));
+  } catch (e) {
+    console.warn('Failed to save best scores:', e);
+  }
+};
 
 export const useMemoryGame = create<MemoryGameState>()(
   subscribeWithSelector((set, get) => ({
@@ -33,7 +58,11 @@ export const useMemoryGame = create<MemoryGameState>()(
       moves: 0,
       gameStatus: 'playing',
       isProcessing: false,
+      startTime: null,
+      endTime: null,
+      gameTime: 0,
     },
+    bestScores: loadBestScores(),
 
     setDifficulty: (level: number | null) => {
       if (level === null) {
@@ -45,6 +74,9 @@ export const useMemoryGame = create<MemoryGameState>()(
             moves: 0,
             gameStatus: 'playing',
             isProcessing: false,
+            startTime: null,
+            endTime: null,
+            gameTime: 0,
           }
         });
       } else {
@@ -57,6 +89,9 @@ export const useMemoryGame = create<MemoryGameState>()(
             moves: 0,
             gameStatus: 'playing',
             isProcessing: false,
+            startTime: null,
+            endTime: null,
+            gameTime: 0,
           }
         });
       }
@@ -69,6 +104,10 @@ export const useMemoryGame = create<MemoryGameState>()(
       const card = gameState.cards.find(c => c.id === cardId);
       if (!card || card.isFlipped || card.isMatched) return;
 
+      // Start timer on first card flip
+      const now = Date.now();
+      const startTime = gameState.startTime || now;
+
       // If this is the first card or no cards are flipped
       if (gameState.flippedCards.length === 0) {
         set({
@@ -77,7 +116,8 @@ export const useMemoryGame = create<MemoryGameState>()(
             cards: gameState.cards.map(c => 
               c.id === cardId ? { ...c, isFlipped: true } : c
             ),
-            flippedCards: [cardId]
+            flippedCards: [cardId],
+            startTime: startTime,
           }
         });
         return;
@@ -99,13 +139,14 @@ export const useMemoryGame = create<MemoryGameState>()(
             cards: updatedCards,
             flippedCards: [firstCardId, cardId],
             moves: gameState.moves + 1,
-            isProcessing: true
+            isProcessing: true,
+            startTime: startTime,
           }
         });
 
         // Check for match after a short delay
         setTimeout(() => {
-          const { gameState: currentState } = get();
+          const { gameState: currentState, bestScores } = get();
           const newFirstCard = currentState.cards.find(c => c.id === firstCardId);
           const newSecondCard = currentState.cards.find(c => c.id === cardId);
 
@@ -122,6 +163,27 @@ export const useMemoryGame = create<MemoryGameState>()(
 
             // Check if all cards are matched
             const allMatched = matchedCards.every(c => c.isMatched);
+            const endTime = allMatched ? Date.now() : null;
+            const gameTime = allMatched && currentState.startTime ? 
+              endTime! - currentState.startTime : currentState.gameTime;
+
+            let newBestScores = bestScores;
+            
+            // Update best score if game is won
+            if (allMatched && currentState.difficulty) {
+              const currentBest = bestScores[currentState.difficulty];
+              const isNewBest = !currentBest || 
+                gameTime < currentBest.time || 
+                (gameTime === currentBest.time && currentState.moves < currentBest.moves);
+              
+              if (isNewBest) {
+                newBestScores = {
+                  ...bestScores,
+                  [currentState.difficulty]: { time: gameTime, moves: currentState.moves }
+                };
+                saveBestScores(newBestScores);
+              }
+            }
 
             set({
               gameState: {
@@ -129,8 +191,11 @@ export const useMemoryGame = create<MemoryGameState>()(
                 cards: matchedCards,
                 flippedCards: [],
                 isProcessing: false,
-                gameStatus: allMatched ? 'won' : 'playing'
-              }
+                gameStatus: allMatched ? 'won' : 'playing',
+                endTime,
+                gameTime,
+              },
+              bestScores: newBestScores,
             });
           } else {
             // No match, flip cards back
@@ -166,9 +231,31 @@ export const useMemoryGame = create<MemoryGameState>()(
             moves: 0,
             gameStatus: 'playing',
             isProcessing: false,
+            startTime: null,
+            endTime: null,
+            gameTime: 0,
           }
         });
       }
-    }
+    },
+
+    getBestScore: (difficulty: number) => {
+      const { bestScores } = get();
+      return bestScores[difficulty] || null;
+    },
+
+    updateTimer: () => {
+      const { gameState } = get();
+      if (gameState.startTime && !gameState.endTime && gameState.gameStatus === 'playing') {
+        const now = Date.now();
+        const currentTime = now - gameState.startTime;
+        set({
+          gameState: {
+            ...gameState,
+            gameTime: currentTime,
+          }
+        });
+      }
+    },
   }))
 );

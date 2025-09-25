@@ -2,6 +2,7 @@ import { useMemoryGame } from "@/lib/stores/useMemoryGame";
 import { DifficultySelector } from "./DifficultySelector";
 import { GameBoard } from "./GameBoard";
 import { WinScreen } from "./WinScreen";
+import { Timer } from "./Timer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RotateCcw, Home } from "lucide-react";
@@ -57,6 +58,7 @@ export function MemoryGame() {
               </div>
             </Card>
           </div>
+          <Timer />
           <GameBoard />
         </div>
       )}

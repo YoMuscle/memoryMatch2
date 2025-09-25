@@ -2,11 +2,19 @@ import { useMemoryGame } from "@/lib/stores/useMemoryGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, RotateCcw, Home } from "lucide-react";
+import { Trophy, RotateCcw, Home, Clock } from "lucide-react";
 import { useEffect } from "react";
 
+// Format time from milliseconds to MM:SS
+const formatTime = (ms: number): string => {
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+};
+
 export function WinScreen() {
-  const { gameState, resetGame, setDifficulty } = useMemoryGame();
+  const { gameState, resetGame, setDifficulty, getBestScore } = useMemoryGame();
   const { playSuccess } = useAudio();
 
   useEffect(() => {
@@ -35,6 +43,9 @@ export function WinScreen() {
     return labels[level] || "Unknown";
   };
 
+  const bestScore = getBestScore(gameState.difficulty!);
+  const isNewBest = bestScore && gameState.gameTime === bestScore.time && gameState.moves === bestScore.moves;
+
   return (
     <div className="text-center space-y-6">
       <div className="text-6xl animate-bounce">🎉</div>
@@ -57,6 +68,14 @@ export function WinScreen() {
               <span>Difficulty:</span>
               <span className="font-bold">
                 {getDifficultyLabel(gameState.difficulty!)} ({gameState.difficulty} pairs)
+              </span>
+            </div>
+            <div className="flex justify-between text-white">
+              <span>Completion Time:</span>
+              <span className="font-bold text-lg text-green-400 flex items-center gap-1">
+                <Clock className="w-4 h-4" />
+                {formatTime(gameState.gameTime)}
+                {isNewBest && <span className="text-yellow-400 text-sm">🏆 New Best!</span>}
               </span>
             </div>
             <div className="flex justify-between text-white">
