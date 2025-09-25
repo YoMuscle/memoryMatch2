@@ -1,0 +1,94 @@
+/* Card flip animation styles */
+.card-container {
+  perspective: 1000px;
+}
+
+.card-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.4, 0.0, 0.2, 1);
+}
+
+.card-inner.card-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-front {
+  transform: rotateY(180deg);
+}
+
+.card-back {
+  transform: rotateY(0deg);
+}
+
+/* Game board responsive layout */
+.game-board {
+  transition: all 0.3s ease;
+}
+
+/* Hover effects */
+.card-container:hover {
+  transition: transform 0.2s ease;
+}
+
+/* Animation for matched cards */
+@keyframes matchPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+.card-matched {
+  animation: matchPulse 0.6s ease;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .card-container {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .card-face {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .card-container {
+    width: 70px;
+    height: 70px;
+  }
+  
+  .card-face {
+    font-size: 1.25rem;
+  }
+}
+
+/* Ensure proper 3D rendering */
+.card-container,
+.card-inner,
+.card-face {
+  transform-style: preserve-3d;
+}
+
+/* Additional polish for better visual feedback */
+.card-container {
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.card-container:hover:not(.card-flipped) {
+  filter: brightness(1.1);
+}
+
+/* Prevent text selection on cards */
+.card-face {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
